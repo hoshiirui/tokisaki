@@ -1,5 +1,6 @@
 "use client";
 
+import { sortFileNames } from "@/lib/files";
 import { useEffect, useState } from "react";
 import { listSessionPhotos } from "@/app/portal-actions";
 import PhotoGallery from "@/components/PhotoGallery";
@@ -51,9 +52,12 @@ export default function OwnerGallery({ sid, selection, hasRaw, hasEdited, defaul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Pilihan client tersimpan menurut urutan klik; nama untuk disalin dan daftar nama diurutkan agar mudah dicari.
+  const sortedNames = sortFileNames(selection.map((s) => s.name));
+
   function copyNames() {
     navigator.clipboard
-      ?.writeText(selection.map((s) => s.name).join("\n"))
+      ?.writeText(sortedNames.join("\n"))
       .then(() => setCopied(true))
       .catch(() => setCopied(false));
   }
@@ -118,12 +122,12 @@ export default function OwnerGallery({ sid, selection, hasRaw, hasEdited, defaul
         ) : (
           <>
             <div className="actions" style={{ marginBottom: 16 }}>
-              <button type="button" className="btn ghost" onClick={copyNames}>{copied ? "Tersalin" : "Salin nama file"}</button>
+              <button type="button" className="btn ghost" onClick={copyNames}>{copied ? "Tersalin" : "Salin nama file (urut)"}</button>
             </div>
             {hasRaw ? (
               <PhotoGallery sid={sid} files={selection} mode="view" initialSelected={selectedIds} download />
             ) : (
-              <ul className="selnames">{selection.map((s) => <li key={s.id}>{s.name}</li>)}</ul>
+              <ul className="selnames">{sortedNames.map((name, i) => <li key={`${i}-${name}`}>{name}</li>)}</ul>
             )}
           </>
         )}

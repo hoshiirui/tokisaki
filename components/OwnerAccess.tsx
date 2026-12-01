@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { addMember, regenerateClaimCode, removeMember } from "@/app/portal-actions";
-import { formatCode } from "@/lib/claim";
+import { formatCode, invitePath } from "@/lib/claim";
 
 type Member = { email: string; source: "kode" | "email" | "pemilik"; name: string; contact: string };
 
@@ -19,6 +19,7 @@ export default function OwnerAccess({ id, claimCode, members }: { id: string; cl
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const [email, setEmail] = useState("");
 
@@ -44,6 +45,13 @@ export default function OwnerAccess({ id, claimCode, members }: { id: string; cl
       .catch(() => setError("Tidak bisa menyalin otomatis. Pilih kodenya lalu salin manual."));
   }
 
+  function copyLink() {
+    navigator.clipboard
+      ?.writeText(`${window.location.origin}${invitePath(claimCode)}`)
+      .then(() => setCopiedLink(true))
+      .catch(() => setError("Tidak bisa menyalin otomatis. Salin tautannya secara manual."));
+  }
+
   function onAdd(e: FormEvent) {
     e.preventDefault();
     if (!email.trim()) return;
@@ -59,6 +67,7 @@ export default function OwnerAccess({ id, claimCode, members }: { id: string; cl
         </div>
         <div className="actions">
           <button type="button" className="btn ghost" onClick={copy}>{copied ? "Tersalin" : "Salin kode"}</button>
+          <button type="button" className="btn ghost" onClick={copyLink}>{copiedLink ? "Tautan tersalin" : "Salin tautan undangan"}</button>
           {confirmNew ? (
             <>
               <button

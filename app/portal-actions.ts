@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth, isOwner } from "@/auth";
 import { normalizeCode } from "@/lib/claim";
+import { claimByCode } from "@/lib/claim-core";
 import { longDate, parseDriveFolderId } from "@/lib/dates";
 import { listImages } from "@/lib/drive";
 import { memberEmails, notify, ownerEmail } from "@/lib/notify";
@@ -101,50 +102,10 @@ export async function listRawPhotos(sessionId: string): Promise<{ ok: true; file
 export async function claimSession(rawCode: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const email = (await auth())?.user?.email?.toLowerCase();
   if (!email) return { ok: false, error: "Silakan login terlebih dahulu." };
-  const code = normalizeCode(rawCode);
-  if (code.length < 6 || code.length > 16) return { ok: false, error: "Kode tidak valid. Periksa lagi penulisannya." };
-
-  const db = supabase();
-  try {
-    const since = new Date(Date.now() - 15 * 60_000).toISOString();
-    const { count, error: cErr } = await db
-      .from("claim_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("email", email)
-      .eq("ok", false)
-      .gte("at", since);
-    if (cErr) throw cErr;
-    if ((count ?? 0) >= 8) return { ok: false, error: "Terlalu banyak percobaan yang salah. Coba lagi 15 menit lagi." };
-
-    const { data, error } = await db.from("sessions").select("id,title,date").eq("claim_code", code).maybeSingle();
-    if (error) throw error;
-
-    // Catatan lama dibersihkan sekalian agar tabel tidak menumpuk.
-    await db.from("claim_attempts").delete().lt("at", new Date(Date.now() - 24 * 3600_000).toISOString());
-
-    if (!data) {
-      await db.from("claim_attempts").insert({ email, ok: false });
-      return { ok: false, error: "Kode tidak ditemukan. Periksa lagi penulisannya atau tanyakan ke fotografer." };
-    }
-    const id = String((data as Record<string, unknown>).id);
-    const { data: added, error: mErr } = await db
-      .from("session_members")
-      .upsert({ session_id: id, email, source: "kode" }, { onConflict: "session_id,email", ignoreDuplicates: true })
-      .select("session_id");
-    if (mErr) throw mErr;
-    await db.from("claim_attempts").insert({ email, ok: true });
-    if (added?.length) {
-      // Pemilik diberi tahu hanya saat akun benar-benar baru bergabung.
-      const row = data as Record<string, unknown>;
-      const label = String(row.title ?? "") || longDate(String(row.date));
-      await notify([ownerEmail()], { kind: "claim", title: "Sesi diklaim", body: `${await nameFor(email)} menambahkan ${label} ke akunnya.`, link: `/client-portal/${id}` }, email);
-    }
-    refresh(id);
-    return { ok: true, id };
-  } catch (err) {
-    console.error(err);
-    return { ok: false, error: "Kode belum bisa diproses. Coba lagi sebentar lagi." };
-  }
+  const res = await claimByCode(email, rawCode);
+  if (!res.ok) return res;
+  refresh(res.id);
+  return { ok: true, id: res.id };
 }
 
 /** Pemilik meminta daftar foto asli atau hasil edit sebuah sesi (dimuat saat tab dibuka). */
@@ -229,6 +190,44 @@ export async function saveSessionAdmin(input: OwnerSessionInput): Promise<Result
     if (msg) await notify(await memberEmails(id), { kind: "status", ...msg, link });
   }
 
+  refresh(id);
+  return { ok: true };
+}
+
+/**
+ * Pemilik membuka kembali pilihan foto saat client salah memilih atau terlanjur mengirim.
+ * Tahap kembali ke "menunggu pilihan client". clear=true juga mengosongkan pilihan lama; jika tidak,
+ * pilihan lama tetap tertandai sehingga client tinggal mengubahnya. Foto hasil edit yang sudah ditautkan
+ * tidak dihapus, hanya disembunyikan dari client sampai sesi ditandai Selesai lagi.
+ */
+export async function reopenSelection(id: string, clear: boolean): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: "Hanya pemilik yang bisa mengubah sesi." };
+  if (!isSessionId(id)) return { ok: false, error: "Sesi tidak valid." };
+  const db = supabase();
+  const { data: before, error: bErr } = await db.from("sessions").select("title,date,stage,selection").eq("id", id).maybeSingle();
+  if (bErr) return { ok: false, error: "Gagal membaca sesi. Coba lagi sebentar lagi." };
+  if (!before) return { ok: false, error: "Sesi tidak ditemukan." };
+  const b = before as Record<string, unknown>;
+  const oldStage = String(b.stage ?? "");
+  const hadSelection = Array.isArray(b.selection) && b.selection.length > 0;
+  if (oldStage === "" && !(clear && hadSelection)) return { ok: false, error: "Pilihan foto sudah terbuka untuk client." };
+
+  const patch: Record<string, unknown> = { stage: "", updated_at: new Date().toISOString() };
+  if (clear) {
+    patch.selection = [];
+    patch.selection_saved_at = null;
+  }
+  const { data, error } = await db.from("sessions").update(patch).eq("id", id).select("id");
+  if (error) return { ok: false, error: "Gagal menyimpan. Coba lagi sebentar lagi." };
+  if (!data?.length) return { ok: false, error: "Sesi tidak ditemukan." };
+
+  const label = String(b.title ?? "") || longDate(String(b.date));
+  await notify(await memberEmails(id), {
+    kind: "status",
+    title: "Pilihan foto dibuka kembali",
+    body: clear ? `Pilihan sebelumnya untuk ${label} dikosongkan. Silakan pilih foto lagi.` : `Kamu bisa mengubah pilihan foto untuk ${label}.`,
+    link: `/client-portal/${id}`,
+  });
   refresh(id);
   return { ok: true };
 }

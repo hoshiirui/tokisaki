@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getNotifications, getUnreadCount, markNotificationsRead, type NotificationItem } from "@/app/user-actions";
@@ -15,6 +16,13 @@ function timeAgo(iso: string): string {
   if (abs < 86400) return rtf.format(Math.round(s / 3600), "hour");
   if (abs < 86400 * 30) return rtf.format(Math.round(s / 86400), "day");
   return new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function actionLabel(link: string): string {
+  if (link.startsWith("/client-portal/")) return "Buka sesi";
+  if (link.startsWith("/client-portal")) return "Buka Client Portal";
+  if (link.startsWith("/kalender")) return "Buka kalender";
+  return "Buka";
 }
 
 /** Lonceng notifikasi: jumlah belum dibaca, daftar terbaru, dan tandai dibaca. */
@@ -81,14 +89,16 @@ export default function NotificationBell({ initialUnread }: { initialUnread: num
     if (next) void load();
   }
 
-  async function openItem(n: NotificationItem) {
+  /** Menandai dibaca lalu menutup panel. Perpindahan halaman ditangani oleh tautannya sendiri. */
+  function onOpen(n: NotificationItem) {
     setOpen(false);
     if (!n.read) {
       setItems((list) => list?.map((x) => (x.id === n.id ? { ...x, read: true } : x)) ?? null);
       setUnread((u) => Math.max(0, u - 1));
       void markNotificationsRead([n.id]).catch(() => undefined);
     }
-    if (n.link) router.push(n.link);
+    // Sudah berada di halaman tujuan: tautan tidak berpindah, jadi muat ulang agar datanya terbaru.
+    if (n.link && n.link === pathname) router.refresh();
   }
 
   async function readAll() {
@@ -133,14 +143,15 @@ export default function NotificationBell({ initialUnread }: { initialUnread: num
             <ul className="notifs">
               {(items ?? []).map((n) => (
                 <li key={n.id}>
-                  <button type="button" className={n.read ? "notif" : "notif unread"} onClick={() => void openItem(n)}>
-                    {!n.read ? <span className="notif-dot" aria-label="Belum dibaca" /> : <span className="notif-dot off" aria-hidden="true" />}
-                    <span className="notif-main">
-                      <strong>{n.title}</strong>
-                      {n.body ? <span>{n.body}</span> : null}
-                      <small className="muted">{timeAgo(n.createdAt)}</small>
-                    </span>
-                  </button>
+                  {n.link ? (
+                    <Link href={n.link} className={n.read ? "notif" : "notif unread"} onClick={() => onOpen(n)}>
+                      <NotifBody n={n} action={actionLabel(n.link)} />
+                    </Link>
+                  ) : (
+                    <button type="button" className={n.read ? "notif" : "notif unread"} onClick={() => onOpen(n)}>
+                      <NotifBody n={n} />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -148,5 +159,21 @@ export default function NotificationBell({ initialUnread }: { initialUnread: num
         </div>
       ) : null}
     </div>
+  );
+}
+
+function NotifBody({ n, action }: { n: NotificationItem; action?: string }) {
+  return (
+    <>
+      {!n.read ? <span className="notif-dot" aria-label="Belum dibaca" /> : <span className="notif-dot off" aria-hidden="true" />}
+      <span className="notif-main">
+        <strong>{n.title}</strong>
+        {n.body ? <span>{n.body}</span> : null}
+        <small className="muted">
+          {timeAgo(n.createdAt)}
+          {action ? <span className="notif-action"> · {action} ›</span> : null}
+        </small>
+      </span>
+    </>
   );
 }

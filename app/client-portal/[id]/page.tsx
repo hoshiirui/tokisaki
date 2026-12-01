@@ -20,8 +20,9 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function SessionPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function SessionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ diklaim?: string }> }) {
   const { id } = await params;
+  const { diklaim } = await searchParams;
   if (!isSessionId(id)) notFound();
 
   const session = await auth();
@@ -77,12 +78,13 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         <section>
           <h2>Atur sesi</h2>
           <OwnerSessionPanel
-            key={`${o.stage}|${o.driveFolderId}|${o.editedFolderId}|${o.maxSelect}`}
+            key={`${o.stage}|${o.driveFolderId}|${o.editedFolderId}|${o.maxSelect}|${o.selection.length}`}
             id={o.id}
             stage={o.stage}
             driveFolderId={o.driveFolderId}
             editedFolderId={o.editedFolderId}
             maxSelect={o.maxSelect}
+            selectionCount={o.selection.length}
           />
         </section>
         <section>
@@ -132,6 +134,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       <p>
         <Link href="/client-portal" className="muted">‹ Semua sesi</Link>
       </p>
+      {diklaim ? <p className="notice" role="status">{diklaim === "baru" ? "Sesi ini sudah ditambahkan ke akunmu." : "Sesi ini sudah ada di akunmu."}</p> : null}
       <header className="session-head">
         <span className={`pill s-${status}`}>{STATUS_LABEL[status]}</span>
         <h1>{row.title || "Sesi foto"}</h1>

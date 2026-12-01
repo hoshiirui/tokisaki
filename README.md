@@ -98,6 +98,14 @@ Status di kartu sesi: **Akan datang**, **Foto disiapkan** (sesi sudah lewat, fol
 
 **Preset untuk foto asli.** Di tampilan perbesar foto asli (JPG) ada deretan preset: Vintage Vibe, All of Everything, Lake, Film Look, Spooky Area, dan Painting of Altalune. Client memilih preset, melihat pratinjau, mengatur intensitas, lalu menekan **Unduh dengan preset**. Semua proses terjadi di browser pengguna, tidak ada beban di server. Hasil unduhan memakai resolusi penuh dengan batas 16 megapiksel (batas canvas iOS), berformat JPG, tanpa data EXIF. Preset tidak tersedia untuk foto hasil edit. Angka preset diambil dari file `.xmp` Lightroom dan disimpan di `lib/presets.ts`; mesin penerapannya ada di `lib/preset-engine.ts`. Ini pendekatan dari angka slider, bukan salinan persis Lightroom. Tidak ikut diterapkan: Texture, Clarity, Sharpness, noise reduction, lens profile, masking (mis. penghalus kulit pada Film Look), Point Color, dan profil kamera. Exposure dipakai separuhnya karena nilai aslinya disetel untuk satu foto tertentu (ubah `EXPOSURE_FACTOR` di `lib/presets.ts` jika perlu).
 
+**Tautan undangan.** Di sesi (kalender dan Client Portal pemilik) ada tombol **Salin tautan undangan**, hasilnya seperti `https://domainmu.com/klaim/K7M2-QX9P`. Kirim ke client lewat WhatsApp. Saat dibuka:
+- Belum login: muncul ajakan masuk dengan Google. Setelah login (dan mengisi nama tampilan bila baru pertama kali), sesi otomatis ditambahkan dan halaman sesinya terbuka. Client tidak perlu mengetik atau mengklik kode lagi.
+- Sudah login: sesi langsung ditambahkan dan dibuka.
+- Pemilik yang membuka tautan tidak ikut menjadi anggota sesi.
+Tautan sama dengan kodenya, jadi siapa pun yang punya tautan bisa bergabung (cocok untuk sesi bersama). Tombol "Buat kode baru" mematikan tautan lama. Kode salah tetap dibatasi 8 kali per 15 menit per akun, dan form kode manual tetap ada.
+
+**Reset pilihan foto.** Kalau client salah memilih atau terlanjur mengirim, buka sesinya di Client Portal (sisi pemilik), bagian Atur sesi, lalu pakai kotak **Reset pilihan foto**. Ada dua pilihan: **Buka kembali pilihan** (tahap kembali ke Menunggu pilihan client, pilihan lama tetap tertandai sehingga client tinggal mengubahnya) atau **Reset dan kosongkan pilihan** (semua pilihan dihapus). Keduanya meminta konfirmasi, dan client serta anggota sesi lain mendapat notifikasi. Jika sesi sudah Selesai, foto hasil edit disembunyikan dari client sampai kamu menandai Selesai lagi (folder edit tidak dihapus).
+
 ## Client Portal untuk pemilik
 
 Saat kamu (akun `OWNER_EMAIL`) membuka menu **Client Portal**, yang tampil adalah semua sesi client, bukan sesi milikmu sendiri.
@@ -138,7 +146,7 @@ Halaman **Portfolio** berisi kumpulan album (satu album per acara atau sesi). Fo
 - Anggota lain dalam sesi yang sama mengirim pilihan foto.
 - Untuk pemilik: client mengirim pilihan foto atau mengklaim sesi dengan kode.
 
-Notifikasi yang sudah dibaca dan lebih tua dari 30 hari dibersihkan otomatis.
+Setiap notifikasi punya tautan tujuan dan ditampilkan sebagai tautan dengan label aksi (misalnya "Buka sesi ›"): klik untuk langsung ke halaman sesi yang bersangkutan, dan notifikasi otomatis ditandai dibaca. Klik tengah atau Ctrl+klik membukanya di tab baru. Notifikasi yang sudah dibaca dan lebih tua dari 30 hari dibersihkan otomatis.
 
 **Database.** Fitur ini butuh tabel `profiles` dan `notifications`. Instalasi baru sudah termasuk di `supabase/schema.sql`. Untuk database yang sudah berjalan, jalankan `supabase/upgrade-profiles-notifications.sql` di SQL Editor sebelum deploy.
 
@@ -158,6 +166,8 @@ app/kalender/page.tsx   kalender (server): memuat data sesuai peran
 app/client-portal       daftar sesi client; /client-portal/[id] untuk pilih foto dan hasil edit; klaim kode di halaman daftar
 app/api/drive/[fileId]  menyajikan foto dari Drive setelah cek akses
 app/api/zip/[id]        unduh semua foto satu sesi sebagai ZIP (dialirkan)
+app/klaim/[code]        tautan undangan: klaim sesi otomatis (setelah login bila perlu)
+lib/claim-core.ts       logika klaim kode, dipakai form kode dan tautan
 app/portal-actions.ts   klaim kode, pilihan foto, kelola anggota dan kode (pemilik)
 lib/drive.ts            klien Google Drive (service account)
 lib/presets.ts          data preset foto (dari file Lightroom .xmp)

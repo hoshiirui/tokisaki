@@ -374,9 +374,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
 .seg-theme button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(21, 23, 28, 0.18); }
 .linklike { border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .dd-empty { padding: 18px 16px; }
-.notifs { list-style: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* Selektor .dd-panel .notifs sengaja lebih spesifik dari .nav-menu ul, yang membuat daftar ini berjajar ke samping. */
+.dd-panel .notifs { display: block; list-style: none; margin: 0; padding: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .notifs li + li { border-top: 1px solid var(--line); }
-.notif { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 12px 14px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.notif { text-decoration: none; display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 12px 14px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .notif:hover { background: var(--wash); }
 .notif.unread { background: var(--accent-wash); }
 .notif.unread:hover { filter: brightness(0.97); }
@@ -458,3 +459,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
 .preset-amount input { width: 100%; accent-color: var(--accent); }
 .preset-note { font-size: 12.5px; flex: 1 1 220px; }
 .preset-bar .err { margin: 0; }
+.notice { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--accent-wash); color: var(--ink); border: 1px solid var(--accent); font-weight: 500; }
+.reset-box { margin-top: 16px; }
+.reset-box h3 { margin: 0; }
+.reset-confirm { display: grid; gap: 10px; }
+.reset-confirm p { margin: 0; }
+.notif-main .notif-action { color: var(--accent); font-weight: 600; font-size: inherit; }
+.notif:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

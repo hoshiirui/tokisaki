@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { deleteSession, saveSession } from "@/app/actions";
-import { formatCode } from "@/lib/claim";
+import { formatCode, invitePath } from "@/lib/claim";
 import { docPreviewUrl, isGoogleDocUrl, longDate } from "@/lib/dates";
 import type { OwnerSession } from "@/lib/types";
 
@@ -24,6 +24,7 @@ export default function OwnerSessionForm({ date, session, onSaved, onDeleted, on
   const [docUrl, setDocUrl] = useState(session?.docUrl ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   // Iframe baru dimuat saat modal dibuka, supaya dokumen tidak diambil dari Google sebelum diminta.
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -40,6 +41,14 @@ export default function OwnerSessionForm({ date, session, onSaved, onDeleted, on
       ?.writeText(formatCode(session.claimCode))
       .then(() => setCopied(true))
       .catch(() => setError("Tidak bisa menyalin otomatis. Pilih kodenya lalu salin manual."));
+  }
+
+  function copyInvite() {
+    if (!session) return;
+    navigator.clipboard
+      ?.writeText(`${window.location.origin}${invitePath(session.claimCode)}`)
+      .then(() => setCopiedLink(true))
+      .catch(() => setError("Tidak bisa menyalin otomatis. Salin tautannya secara manual."));
   }
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -124,13 +133,16 @@ export default function OwnerSessionForm({ date, session, onSaved, onDeleted, on
                 <span className="lab">Kode klaim</span>
                 <code className="code">{formatCode(session.claimCode)}</code>
               </div>
-              <button type="button" className="btn ghost" onClick={copyCode}>{copied ? "Tersalin" : "Salin kode"}</button>
+              <div className="actions">
+                <button type="button" className="btn ghost" onClick={copyCode}>{copied ? "Tersalin" : "Salin kode"}</button>
+                <button type="button" className="btn ghost" onClick={copyInvite}>{copiedLink ? "Tautan tersalin" : "Salin tautan undangan"}</button>
+              </div>
             </div>
           ) : (
             <p className="muted">Kode klaim dibuat otomatis setelah sesi ini disimpan.</p>
           )}
           <p className="muted">
-            Client memasukkan kode ini di Client Portal untuk menambahkan sesi ke akunnya. Beberapa orang bisa memakai
+            Kirim tautan undangan agar sesi otomatis masuk ke akun client setelah login, atau client bisa memasukkan kode ini di Client Portal. Beberapa orang bisa memakai
             kode yang sama untuk satu sesi bersama.
             {session ? ` Sudah ${session.memberCount} orang terhubung.` : ""}
           </p>

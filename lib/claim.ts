@@ -9,3 +9,8 @@ export function normalizeCode(input: string): string {
 export function formatCode(code: string): string {
   return code.replace(/(.{4})(?=.)/g, "$1-");
 }
+
+/** Alamat tautan undangan (tanpa domain), misalnya /klaim/K7M2-QX9P. */
+export function invitePath(code: string): string {
+  return `/klaim/${formatCode(normalizeCode(code))}`;
+}
